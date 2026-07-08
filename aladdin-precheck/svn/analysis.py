@@ -16,7 +16,14 @@ class ChangeAnalysis:
     affected_servers: list[str] = field(default_factory=list)
 
 
-def get_baseline_rev(project: str) -> int | None:
+async def get_baseline_rev(project: str) -> int | None:
+    import asyncio
+    from sqlalchemy.orm import Session
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, _get_baseline_sync, project)
+
+
+def _get_baseline_sync(project: str) -> int | None:
     from sqlalchemy.orm import Session
     with Session(engine) as session:
         stmt = (

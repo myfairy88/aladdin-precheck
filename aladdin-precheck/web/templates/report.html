@@ -34,36 +34,36 @@
         <span class="status status-{{ record.status }}">{{ record.status }}</span>
     </div>
 
-    {% set servers = record.affected_servers or '' %}
-    {% if servers %}
+    {% if affected_servers is iterable and affected_servers is not string %}
     <div class="meta">
         <strong>影响服务器:</strong>
-        {% for sv in servers.split(',') %}
+        {% for sv in affected_servers %}
         <span class="tag tag-server">{{ sv }}</span>
         {% endfor %}
     </div>
+    {% elif affected_servers %}
+    <div class="meta">
+        <strong>影响服务器:</strong> {{ affected_servers }}
+    </div>
     {% endif %}
 
-    {% set types = record.change_types or '' %}
-    {% if types %}
+    {% if change_types is mapping %}
     <div class="meta">
         <strong>变更类型:</strong>
-        {% for tp, files in types.items() %}
+        {% for tp, files in change_types.items() %}
         <span class="tag tag-{{ tp }}">{{ tp }} ({{ files|length }})</span>
         {% endfor %}
+    </div>
+    {% elif change_types %}
+    <div class="meta">
+        <strong>变更类型:</strong> {{ change_types }}
     </div>
     {% endif %}
 
     {% if record.codemaker_report %}
     <div class="section">
         <h2>AI 审查结论</h2>
-        {% set report = record.codemaker_report|string %}
-        {% if '"summary"' in report %}
-            {% set data = report|tojson %}
-            <p><strong>摘要:</strong> {{ data.summary }}</p>
-        {% else %}
-            <pre>{{ record.codemaker_report[:5000] }}</pre>
-        {% endif %}
+        <pre>{{ record.codemaker_report[:5000] }}</pre>
     </div>
     {% else %}
     <div class="section">

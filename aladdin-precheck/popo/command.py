@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 
 CMD_PATTERN = re.compile(
-    r"@\S+\s+检查\s+(\S+?)\s+(?:(\S+)\s+)?r(\d+)"
+    r"检查\s+(\S+?)\s+(?:(\S+)\s+)?r(\d+)"
 )
 # @\S+          → @任意非空白（@Bot名字）
 # \s+检查\s+    → 空格+检查+空格

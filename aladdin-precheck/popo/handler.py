@@ -1,5 +1,6 @@
 import logging
-from popo.command import CheckCommand, CMD_PATTERN
+import re
+from popo.command import CheckCommand
 from orchestrator.engine import run_check, REPORT_BASE_URL
 from orchestrator.confirm import confirm_release
 from popo.message_service import MessageService
@@ -33,6 +34,8 @@ async def handle_message(raw_msg: dict, msg_service: MessageService):
         await msg_service.send_summary(group_id, reply)
         return
 
+    await msg_service.send_summary(group_id, f"未识别指令: {text}\n发送「帮助」查看说明")
+
 
 async def _handle_check(cmd: CheckCommand, user_id: str, group_id: str, svc: MessageService):
     await svc.send_summary(group_id, f"收到检查请求: {cmd.project} r{cmd.target_rev}，正在分析...")
@@ -43,13 +46,12 @@ async def _handle_check(cmd: CheckCommand, user_id: str, group_id: str, svc: Mes
         await svc.send_summary(group_id, f"检查失败: {e}")
         return
 
-    link = f"{REPORT_BASE_URL}/{record.id}"
+    link = f"{REPORT_BASE_URL}/{record['id']}"
     summary = _build_summary(record, link)
     await svc.send_summary(group_id, summary)
 
 
 async def _handle_confirm(text: str, user_id: str, group_id: str, svc: MessageService):
-    import re
     m = re.search(r"确认发布\s*#?(\S+)", text)
     if not m:
         await svc.send_summary(group_id, "请使用格式：确认发布 <报告ID>")
@@ -60,13 +62,13 @@ async def _handle_confirm(text: str, user_id: str, group_id: str, svc: MessageSe
     await svc.send_summary(group_id, result)
 
 
-def _build_summary(record, link: str) -> str:
-    return f"""🤖 检查完成 | {record.project}
+def _build_summary(record: dict, link: str) -> str:
+    return f"""🤖 检查完成 | {record['project']}
 ─────────────────────────────
-基线: r{record.baseline_rev} → 目标: r{record.target_rev}
-影响服务器: {record.affected_servers or '(无)'}
-变更类型: {record.change_types or '(无)'}
+基线: r{record['baseline_rev']} → 目标: r{record['target_rev']}
+影响服务器: {record['affected_servers'] or '(无)'}
+变更类型: {record['change_types'] or '(无)'}
 
 📄 详细报告: {link}
 
-值周人员请确认后回复"确认发布 #{record.id}\""""
+值周人员请确认后回复"确认发布 #{record['id']}\""""

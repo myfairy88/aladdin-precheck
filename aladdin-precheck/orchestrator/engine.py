@@ -21,35 +21,31 @@ STATUS_CONFIRMED = "confirmed"
 STATUS_PUBLISHED = "published"
 
 
-async def run_check(project: str, target_rev: int, initiator: str = "") -> CheckRecord:
+async def run_check(project: str, target_rev: int, initiator: str = "") -> dict:
     record_id = str(uuid.uuid4())[:8]
     logger.info("Check %s started: project=%s target=r%d", record_id, project, target_rev)
 
-    # 1. Baseline
-    baseline = get_baseline_rev(project)
+    baseline = await get_baseline_rev(project)
     if baseline is None:
         raise ValueError(f"无法确定 {project} 的基线版本，请手动指定")
 
-    # 2. SVN log + diff
     proj = settings.projects.get(project)
     if not proj:
         raise ValueError(f"未找到项目配置: {project}")
 
     log_text = await svn_log(proj.svn_url, baseline + 1, target_rev)
     diff_text = await svn_diff(proj.svn_url, baseline, target_rev)
-
-    # 3. Parse changed files
     changed_files = _parse_files_from_diff(diff_text)
-
-    # 4. Classify
     change_types, affected_servers = classify_changes(changed_files, project)
 
-    # 5. CodeMaker review
     codemaker_result = await _run_codemaker_review(
         project, log_text, diff_text, affected_servers
     )
 
-    # 6. Build record
+    change_types_str = json.dumps(change_types, ensure_ascii=False)
+    servers_str = str(affected_servers)
+    cm_report_str = json.dumps(codemaker_result, ensure_ascii=False) if codemaker_result else ""
+
     record = CheckRecord(
         id=record_id,
         project=project,
@@ -57,9 +53,9 @@ async def run_check(project: str, target_rev: int, initiator: str = "") -> Check
         target_rev=target_rev,
         diff_text=diff_text,
         svn_log=log_text,
-        change_types=json.dumps(change_types, ensure_ascii=False),
-        affected_servers=json.dumps(affected_servers, ensure_ascii=False),
-        codemaker_report=json.dumps(codemaker_result, ensure_ascii=False) if codemaker_result else "",
+        change_types=change_types_str,
+        affected_servers=servers_str,
+        codemaker_report=cm_report_str,
         status=STATUS_REVIEWED,
         initiator=initiator,
     )
@@ -70,7 +66,15 @@ async def run_check(project: str, target_rev: int, initiator: str = "") -> Check
 
     logger.info("Check %s completed: baseline=r%d target=r%d servers=%s",
                 record_id, baseline, target_rev, affected_servers)
-    return record
+
+    return {
+        "id": record_id,
+        "project": project,
+        "baseline_rev": baseline,
+        "target_rev": target_rev,
+        "affected_servers": servers_str,
+        "change_types": change_types_str,
+    }
 
 
 async def _run_codemaker_review(project: str, log_text: str, diff_text: str,
