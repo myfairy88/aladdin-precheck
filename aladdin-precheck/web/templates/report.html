@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>发布检查报告 #{{ record.id }}</title>
+    <style>
+        body { font-family: sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; color: #333; }
+        h1 { border-bottom: 2px solid #2563eb; padding-bottom: 8px; }
+        .meta { background: #f3f4f6; padding: 12px 16px; border-radius: 6px; margin: 12px 0; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 13px; margin: 2px; }
+        .tag-sql { background: #fee2e2; color: #991b1b; }
+        .tag-hotfix { background: #fef3c7; color: #92400e; }
+        .tag-code { background: #dbeafe; color: #1e40af; }
+        .tag-server { background: #d1fae5; color: #065f46; }
+        .section { margin: 24px 0; }
+        .section h2 { font-size: 18px; margin: 16px 0 8px; }
+        pre { background: #1e293b; color: #e2e8f0; padding: 16px; border-radius: 6px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+        .risk-high { border-left: 3px solid #dc2626; padding-left: 12px; margin: 8px 0; }
+        .risk-medium { border-left: 3px solid #f59e0b; padding-left: 12px; margin: 8px 0; }
+        .risk-low { border-left: 3px solid #22c55e; padding-left: 12px; margin: 8px 0; }
+        .status { font-size: 14px; font-weight: bold; padding: 4px 10px; border-radius: 4px; }
+        .status-reviewed { background: #dbeafe; color: #1e40af; }
+        .status-confirmed { background: #d1fae5; color: #065f46; }
+        .status-published { background: #e0e7ff; color: #3730a3; }
+    </style>
+</head>
+<body>
+    <h1>发布检查报告 #{{ record.id }}</h1>
+
+    <div class="meta">
+        <strong>项目:</strong> {{ record.project }} &nbsp;|&nbsp;
+        <strong>基线:</strong> r{{ record.baseline_rev }} &rarr; <strong>目标:</strong> r{{ record.target_rev }} &nbsp;|&nbsp;
+        <strong>时间:</strong> {{ record.created_at.strftime('%Y-%m-%d %H:%M') if record.created_at else '' }} &nbsp;|&nbsp;
+        <span class="status status-{{ record.status }}">{{ record.status }}</span>
+    </div>
+
+    {% set servers = record.affected_servers or '' %}
+    {% if servers %}
+    <div class="meta">
+        <strong>影响服务器:</strong>
+        {% for sv in servers.split(',') %}
+        <span class="tag tag-server">{{ sv }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% set types = record.change_types or '' %}
+    {% if types %}
+    <div class="meta">
+        <strong>变更类型:</strong>
+        {% for tp, files in types.items() %}
+        <span class="tag tag-{{ tp }}">{{ tp }} ({{ files|length }})</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if record.codemaker_report %}
+    <div class="section">
+        <h2>AI 审查结论</h2>
+        {% set report = record.codemaker_report|string %}
+        {% if '"summary"' in report %}
+            {% set data = report|tojson %}
+            <p><strong>摘要:</strong> {{ data.summary }}</p>
+        {% else %}
+            <pre>{{ record.codemaker_report[:5000] }}</pre>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="section">
+        <h2>AI 审查</h2>
+        <p style="color:#888">AI 审查跳过（超时或异常）</p>
+    </div>
+    {% endif %}
+
+    <div class="section">
+        <h2>提交记录</h2>
+        <pre>{{ record.svn_log or '(无)' }}</pre>
+    </div>
+
+    <div class="section">
+        <h2>代码变更</h2>
+        <pre>{{ record.diff_text[:10000] or '(无)' }}{% if record.diff_text and record.diff_text|length > 10000 %}...(截断){% endif %}</pre>
+    </div>
+</body>
+</html>
