@@ -22,7 +22,16 @@ async def _run_svn(cmd: list[str]) -> str:
     )
     stdout, stderr = await process.communicate()
     if process.returncode != 0:
-        err = stderr.decode("utf-8", errors="replace")
+        err = _decode_svn_output(stderr)
         logger.error("SVN command failed: %s", err)
         raise RuntimeError(f"SVN command failed: {err}")
-    return stdout.decode("utf-8", errors="replace")
+    return _decode_svn_output(stdout)
+
+
+def _decode_svn_output(data: bytes) -> str:
+    for enc in ("utf-8", "gbk", "gb2312"):
+        try:
+            return data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", errors="replace")

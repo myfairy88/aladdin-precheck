@@ -8,6 +8,7 @@ from pathlib import Path
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+templates.env.filters["from_json"] = lambda s: json.loads(s) if isinstance(s, str) and s.strip() else s
 
 
 @router.get("/report/{report_id}", response_class=HTMLResponse)

@@ -43,7 +43,7 @@ async def run_check(project: str, target_rev: int, initiator: str = "") -> dict:
     )
 
     change_types_str = json.dumps(change_types, ensure_ascii=False)
-    servers_str = str(affected_servers)
+    servers_str = json.dumps(affected_servers, ensure_ascii=False)
     cm_report_str = json.dumps(codemaker_result, ensure_ascii=False) if codemaker_result else ""
 
     record = CheckRecord(

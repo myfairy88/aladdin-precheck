@@ -1,4 +1,5 @@
 import logging
+import json
 import re
 from popo.command import CheckCommand
 from orchestrator.engine import run_check, REPORT_BASE_URL
@@ -63,11 +64,17 @@ async def _handle_confirm(text: str, user_id: str, group_id: str, svc: MessageSe
 
 
 def _build_summary(record: dict, link: str) -> str:
+    servers = json.loads(record.get("affected_servers", "[]"))
+    types = json.loads(record.get("change_types", "{}"))
+
+    servers_str = ", ".join(servers) if servers else "(无)"
+    types_str = ", ".join(f"{k}({len(v)})" for k, v in types.items()) if types else "(无)"
+
     return f"""🤖 检查完成 | {record['project']}
 ─────────────────────────────
 基线: r{record['baseline_rev']} → 目标: r{record['target_rev']}
-影响服务器: {record['affected_servers'] or '(无)'}
-变更类型: {record['change_types'] or '(无)'}
+影响服务器: {servers_str}
+变更类型: {types_str}
 
 📄 详细报告: {link}
 

@@ -1,40 +1,58 @@
 import json
 import logging
-import httpx
+import os
+import subprocess
+import sys
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
+CODEMAKER_PATH = os.path.join(
+    os.path.expanduser("~"), ".codemaker", "bin", "codemaker.exe"
+)
+
 
 async def call_codemaker(user_prompt: str) -> dict | None:
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {settings.codemaker.auth_token}",
-    }
-    payload = {
-        "model": settings.codemaker.model,
-        "messages": [
-            {"role": "system", "content": _system_prompt()},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
+    system = _system_prompt()
+    full_prompt = f"{system}\n\n---\n{user_prompt}"
+
+    env = os.environ.copy()
+    if settings.codemaker.auth_user:
+        env["CODEMAKER_AUTH_USER"] = settings.codemaker.auth_user
+    if settings.codemaker.auth_token:
+        env["CODEMAKER_AUTH_TOKEN"] = settings.codemaker.auth_token
+
+    logger.info("[CodeMaker] 调用 CLI, model=%s", settings.codemaker.model)
 
     try:
-        async with httpx.AsyncClient(timeout=settings.codemaker.timeout_seconds) as client:
-            resp = await client.post(
-                "https://api.codemaker.netease.com/v1/chat/completions",
-                headers=headers,
-                json=payload,
-            )
-        if resp.status_code != 200:
-            logger.error("CodeMaker returned %d: %s", resp.status_code, resp.text[:200])
+        if sys.platform == "win32":
+            cmd = [CODEMAKER_PATH, "run", full_prompt, "-m", settings.codemaker.model]
+        else:
+            cmd = ["codemaker", "run", full_prompt, "-m", settings.codemaker.model]
+
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=settings.codemaker.timeout_seconds,
+            env=env,
+        )
+
+        if result.returncode != 0:
+            err = result.stderr.strip() or result.stdout.strip() or "无输出"
+            logger.error("CodeMaker CLI failed (code=%d): %s", result.returncode, err[:200])
             return None
 
-        body = resp.json()
-        content = body["choices"][0]["message"]["content"]
-        return _extract_json(content)
+        output = (result.stdout or "").strip()
+        lines = output.split("\n")
+        if len(lines) > 1 and lines[0].startswith(">"):
+            output = "\n".join(lines[1:]).strip()
 
-    except httpx.TimeoutException:
+        logger.info("[CodeMaker] Review 生成成功，长度: %d字", len(output))
+        return _extract_json(output)
+
+    except subprocess.TimeoutExpired:
         logger.error("CodeMaker timed out (%ds)", settings.codemaker.timeout_seconds)
         return None
     except Exception as e:
